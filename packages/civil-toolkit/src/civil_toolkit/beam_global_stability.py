@@ -1,9 +1,11 @@
+# 梁整体稳定验算。根据荷载和截面计算等效弯矩系数，再按附录 C 计算或查表。
+# 输入为荷载条件、截面参数、长细比及牌号屈服点，输出折减前后的整体稳定系数。
 import math
 import os
 from typing import Optional, Tuple
 
-def _get_epsilon_k(fy: float) -> float:
-    return math.sqrt(235.0 / fy)
+from .materials import get_epsilon_k
+
 
 def get_section_asymmetry_coeff_eta_b(
     is_doubly_symmetric: bool,
@@ -100,7 +102,7 @@ def get_beam_global_stability_coeff(
 ) -> Tuple[float, float]:
     """
     计算等截面焊接工字型和轧制H型钢简支梁的整体稳定系数 phi_b (式5.37)
-    返回修正前和修正后的梁整体稳定系统 (phi_b, phi_b_prime)
+    返回修正前和修正后的梁整体稳定系数 (phi_b, phi_b_prime)
     
     :param beta_b: 等效弯矩系数
     :param lambda_y: 侧向支撑点间对弱轴y-y的长细比
@@ -109,10 +111,10 @@ def get_beam_global_stability_coeff(
     :param Wx: 对x轴的截面模量 (mm^3)
     :param t1: 受压翼缘厚度 (mm)
     :param eta_b: 截面不对称影响系数
-    :param fy: 钢材屈服强度 (MPa)
+    :param fy: 钢材牌号中的屈服点 (MPa)，不按厚度折减
     """
-    ek = _get_epsilon_k(fy)
-    ek2 = ek ** 2
+    # GB 50017-2017 正文勘误表第 29 项将式 (C.0.1-1) 的末项由 εk 更正为 εk²。
+    ek2 = get_epsilon_k(fy) ** 2
     
     part1 = beta_b * 4320.0 / (lambda_y ** 2)
     part2 = (A * h) / Wx
@@ -161,7 +163,7 @@ def lookup_hot_rolled_I_section_phi_b(
     :param item_num: 梁加载类型和边界条件对应的表格项次 (1, 2, 3, 4, 或 5)。1-4为跨中无侧向支撑点的梁，1为集中荷载作用在上翼缘，2为集中荷载作用在下翼缘，3为均布荷载作用在上翼缘，4为均布荷载作用在下翼缘；5为跨中有侧向支撑点的梁（不论荷载作用点在截面高度上的位置）。
     :param model_num: 工字钢型号数值 (如 10, 12.6, 63 等)
     :param l1: 梁的自由长度 (m)
-    :param fy: 钢材屈服强度 (MPa)，默认为 235.0 MPa。对于非 Q235 钢，自动对表中查得数值乘以 235/fy。
+    :param fy: 钢材屈服强度 (MPa)，但是不需要按照厚度进行修正，默认为 235.0 MPa。对于非 Q235 钢，自动对表中查得数值乘以 235/fy。
     """
     df = _load_phi_flexural_data()
 
@@ -201,7 +203,7 @@ def lookup_hot_rolled_I_section_phi_b(
     import numpy as np
     raw_phi_b = float(np.interp(l1, l1_coords, phi_values))
     
-    # 依据钢号修正：对其他钢号，表中数值应乘以 235/fy
+    # 表 C.0.2 注 2：先乘 εk² = 235/fy，再按 0.6 的界限判断是否折减。
     adjusted_phi_b = raw_phi_b * (235.0 / fy)
     
     return adjusted_phi_b, get_modified_global_stability_coeff(adjusted_phi_b)

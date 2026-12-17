@@ -1,3 +1,6 @@
+# 钢材参数查询与钢号修正。强度验算输入牌号和厚度，返回对应厚度档的材料指标。
+# 稳定验算先从牌号提取名义屈服点，再据此计算无量纲钢号修正系数。
+import math
 from dataclasses import dataclass
 
 
@@ -69,6 +72,28 @@ _STEEL_TABLE_GB50017_2017 = {
 def _normalize_grade(grade: str) -> str:
     """将钢材牌号标准化为去空格后的大写字符串。"""
     return str(grade or "").strip().upper()
+
+
+def get_grade_yield_mpa(grade: str) -> float:
+    """提取 GB 50017-2017 表 3.5.1 注 1 所用的牌号屈服点，不按厚度折减。
+
+    :param grade: 材料表支持的钢材牌号，如 Q355。
+    :return: 牌号中的屈服点数值，单位 MPa。
+    """
+    # 先核对支持的钢号，避免把任意数字当成有效材料。
+    grade = _normalize_grade(grade)
+    if grade not in _STEEL_TABLE_GB50017_2017:
+        raise ValueError(f"不支持的钢材牌号：{grade}")
+    return float(grade.removeprefix("Q"))
+
+
+def get_epsilon_k(fy: float) -> float:
+    """按牌号计算钢号修正系数 εk。
+
+    :param fy: get_grade_yield_mpa 返回的牌号屈服点（MPa），不可传入按厚度查得的 fy_mpa。
+    """
+    return math.sqrt(235.0 / fy)
+
 
 def get_supported_steel_grades(standard: str = "GB50017-2017") -> list[str]:
     """返回指定标准支持的钢材牌号列表。"""

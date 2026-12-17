@@ -1,7 +1,8 @@
-import os
+# 轴压稳定系数查表。输入截面类别、长细比及牌号屈服点，按附录 D 换算长细比后插值，输出 φ。
 from pathlib import Path
 import pandas as pd
-import math
+
+from civil_toolkit.materials import get_epsilon_k
 
 # 缓存加载的数据
 _PHI_DATA = None
@@ -89,7 +90,7 @@ def get_phi(category: str, lamda: float, fy: float = 235.0) -> float:
     
     :param category: 截面类别，为 'a', 'b', 'c', 'd' 中的一个
     :param lamda: 构件的长细比
-    :param fy: 钢材的屈服强度 (N/mm²)，默认 235.0
+    :param fy: 钢材牌号中的屈服点 (N/mm²)，不按厚度折减，默认 235.0
     :return: 稳定系数 phi
     """
     category = category.lower()
@@ -102,8 +103,8 @@ def get_phi(category: str, lamda: float, fy: float = 235.0) -> float:
     if not cat_data:
         raise RuntimeError(f"未加载到类别 {category} 的数据")
         
-    # 根据规范，查表所需的长细比参数等于 lambda * sqrt(fy/235)
-    lookup_lamda = lamda * math.sqrt(fy / 235.0)
+    # GB 50017-2017 表 D.0.1～D.0.4 的查表参数为 λ/εk。
+    lookup_lamda = lamda / get_epsilon_k(fy)
         
     # 边界限制检查
     if lookup_lamda <= cat_data[0][0]:
@@ -125,4 +126,4 @@ def get_phi(category: str, lamda: float, fy: float = 235.0) -> float:
 
 # 直接运行时的示例测试逻辑
 if __name__ == "__main__":
-    print("测试 get_phi('b', 15.5, 345):", get_phi('b', 15.5, 345))
+    print("测试 get_phi('b', 15.5, 355):", get_phi('b', 15.5, 355))

@@ -1,3 +1,5 @@
+# 轴心受压构件作业。先生成柱高和轴力，再按学生填写的截面与钢号逐项验算，输出各空的判定结果。
+# 设计强度按厚度查表，局部稳定和附录 D 查表使用牌号屈服点。
 from backend.services.problem_check_template import NumericCheckTemplate
 from civil_toolkit import materials, phi_interpolation, hot_rolled_i, hot_rolled_h, section_category, local_stability
 from typing import List, Optional
@@ -84,8 +86,7 @@ class MyChecker(NumericCheckTemplate):
     
     def _ans_3_phi_x(self):
         # 稳定系数
-        h_sec = hot_rolled_h.find_h_sections_by_model(self.text("ans_3_H_sec"))
-        fy = materials.get_steel_strength(self.text("ans_3_Q"), max(h_sec.t1, h_sec.t2)).fy_mpa
+        fy = materials.get_grade_yield_mpa(self.text("ans_3_Q"))
         phi_x = phi_interpolation.get_phi(self._ans_3_section_category_x(), self._ans_3_lambda_x(), fy=fy)
         correct_ans = phi_x
         return correct_ans
@@ -95,8 +96,7 @@ class MyChecker(NumericCheckTemplate):
     
     def _ans_3_phi_y(self):
         # 稳定系数
-        h_sec = hot_rolled_h.find_h_sections_by_model(self.text("ans_3_H_sec"))
-        fy = materials.get_steel_strength(self.text("ans_3_Q"), max(h_sec.t1, h_sec.t2)).fy_mpa
+        fy = materials.get_grade_yield_mpa(self.text("ans_3_Q"))
         phi_y = phi_interpolation.get_phi(self._ans_3_section_category_y(), self._ans_3_lambda_y(), fy=fy)
         correct_ans = phi_y
         return correct_ans
@@ -139,10 +139,8 @@ class MyChecker(NumericCheckTemplate):
     
     def ans_3_b1_to_t_limit(self):
         lambda_max = max(self._ans_3_lambda_x(), self._ans_3_lambda_y())
-        h_sec = hot_rolled_h.find_h_sections_by_model(self.text("ans_3_H_sec"))
-        fy = materials.get_steel_strength(self.text("ans_3_Q"), max(h_sec.t1, h_sec.t2)).fy_mpa
+        fy = materials.get_grade_yield_mpa(self.text("ans_3_Q"))
         correct_ans = local_stability.get_axial_comp_h_section_flange_limit(lambda_max, fy)
-        print(f"lambda_max: {lambda_max}, fy: {fy}, limit: {correct_ans}")
         return self.is_close("ans_3_b1_to_t_limit", correct_ans, tol=self.tol)
     
     def ans_3_h_to_t(self):
@@ -156,8 +154,7 @@ class MyChecker(NumericCheckTemplate):
     
     def ans_3_h_to_t_limit(self):
         lambda_max = max(self._ans_3_lambda_x(), self._ans_3_lambda_y())
-        h_sec = hot_rolled_h.find_h_sections_by_model(self.text("ans_3_H_sec"))
-        fy = materials.get_steel_strength(self.text("ans_3_Q"), max(h_sec.t1, h_sec.t2)).fy_mpa
+        fy = materials.get_grade_yield_mpa(self.text("ans_3_Q"))
         correct_ans = local_stability.get_axial_comp_h_section_web_limit(lambda_max, fy)
         return self.is_close("ans_3_h_to_t_limit", correct_ans, tol=self.tol)
     
