@@ -188,7 +188,7 @@ Python 脚本包含三个部分：`meta`（元数据）、`generate`（参数生
 docker compose up -d --build
 ```
 
-访问 `http://localhost:5050`。
+默认访问 `http://localhost:5050`。如果本机的 `.env` 已经是 Python 环境目录，请保留该目录。需要临时换端口时，在 PowerShell 中先执行 `$env:FRONTEND_PORT = "6060"`，再运行上面的命令。测试后执行 `Remove-Item Env:FRONTEND_PORT` 清除当前终端的设置。
 
 ### 服务器部署
 
@@ -219,28 +219,30 @@ cd onlinework
    SECRET_KEY=your-super-secret-key-please-change-it
    ```
 
-#### 3. 启动服务
+#### 3. 设置各实例端口
 
-- 修改端口
+在服务器上每个实例的项目根目录（与 `docker-compose.yml` 同级）创建 `.env` 文件。若文件已存在，只添加或修改 `FRONTEND_PORT`，保留其他设置。以下数字仅为示例，已有站点请沿用 1Panel 反向代理对应的实际端口。
 
-  默认情况下，系统在 `5050` 端口运行。如果该端口被占用，可以修改 `docker-compose.yml` 中的端口映射，例如改为 `6060`：
+| 文件 | 示例内容 |
+| --- | --- |
+| `/opt/onlinework_class3/.env` | `FRONTEND_PORT=5053` |
+| `/opt/onlinework_class2/.env` | `FRONTEND_PORT=5052` |
 
-  ```yaml
-  ports:
-    - "6060:80"
-  ```
+Compose 使用 `${FRONTEND_PORT:-5050}:80` 映射端口。未设置或留空时默认使用 5050。同一台服务器上的两个实例要用不同端口。请勿在服务器全局导出 `FRONTEND_PORT`，否则会覆盖各目录的设置。项目根目录的 `.env` 已由 Git 忽略，`.env.secret` 和 `frontend/.env` 保持原样。
 
-- 修改容器名字，如果服务器上已经有同名容器，可能会导致部署失败。
+#### 4. 启动服务
 
-- 部署容器
+进入各自的项目目录，检查配置、构建并核对实际映射。
 
-  ```bash
-  docker compose up -d --build
-  ```
+```bash
+docker compose config --quiet
+docker compose up -d --build
+docker compose port frontend 80
+```
 
-- 直接访问 `http://服务器IP:5050`已经可以看到系统，后面添加域名和 HTTPS。
+- 访问 `http://服务器IP:实际端口`，确认系统启动后再配置域名和 HTTPS。
 - 在阿里云中添加域名解析`njtechsteel.youtian95.cn`，指向服务器 IP。
-- 在1panel中添加网站，反向代理到 `http://localhost:5050`。
+- 在 1Panel 中为各网站设置反向代理，目标为 `http://127.0.0.1:实际端口`。沿用原端口时无需改动已有代理。
 - 使用 1Panel 的`网站`-`证书`功能为该网站申请免费的 HTTPS 证书。
 - 网站开启 HTTPS，选择上一步的证书。
 
@@ -261,23 +263,25 @@ cd onlinework
 
 ### 后续更新
 
-有新代码提交到 GitHub 后，在服务器上更新：
+#### 从 VS Code 手动部署系统
+
+在项目根目录打开 VS Code，按 `Ctrl+Shift+P`，选择“任务: 运行任务”。本机沿用开发任务的 `.env\python.exe` 和系统 OpenSSH。服务器需要 Bash、Git 和 Docker Compose V2，SSH 用户需要有权执行 Docker 命令并从 origin 拉取代码。
+
+1. 在 `.vscode/deploy.local.json` 中配置 SSH 别名 `host` 和项目绝对路径数组 `directories`。可用 `identity_file` 指定本机私钥路径。
+2. 运行 **检查服务器部署环境**，核对各目录的分支、Compose 配置和目标提交。检查会执行 `git fetch`，不会更新工作区或容器。
+3. 运行 **部署作业系统**。全部目录检查通过后，依次快进到各自拉取的 main 版本，执行 `docker compose up -d --build`。命令失败时停止，已更新的实例不会自动回滚。任务不检查网站是否可访问。
+
+部署不上传本地文件。实际作业仍由管理员手动更新，Git 跟踪的示例题随系统更新。端口保存在服务器各自的 `.env` 中，后续更新无需再暂存端口修改。
+
+#### 在服务器上手动更新
+
+也可在 1Panel 终端分别进入两个项目目录，手动更新已推送的代码。
 
 ```bash
-# 1panel中进入站点目录 /opt/onlinework 的命令行，停止当前运行的容器
-docker compose down
-
-# `docker-compose.yml`文件如果修改过端口，这里需要先暂存修改
-git stash
-
-# 拉取最新代码（或者手动上传到服务器）
-git pull
-
-# `docker-compose.yml` 改回原来的端口映射
-git stash pop
-
-# 重启容器
-docker compose up -d --build
+# 在 main 分支快进更新，成功后再构建并启动服务
+git pull --ff-only origin main && docker compose up -d --build
+# 核对本站的实际端口
+docker compose port frontend 80
 ```
 
 ### 增加题目/修改标题等

@@ -59,6 +59,22 @@
       ],
       "dependsOrder": "parallel",
       "problemMatcher": []
+    },
+    {
+      "label": "检查服务器部署环境",
+      "type": "process",
+      "command": "${workspaceFolder}\\.env\\python.exe",
+      "args": ["${workspaceFolder}/scripts/deploy.py", "--check"],
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "focus": true }
+    },
+    {
+      "label": "部署作业系统",
+      "type": "process",
+      "command": "${workspaceFolder}\\.env\\python.exe",
+      "args": ["${workspaceFolder}/scripts/deploy.py"],
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "focus": true }
     }
   ]
 }

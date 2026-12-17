@@ -20,6 +20,7 @@ services:
       dockerfile: frontend/Dockerfile
     restart: always
     ports:
-      - "5050:80"  # 改为映射到宿主机 5050，避免和 1Panel 的 80 端口冲突
+      # 各实例在项目根目录的 .env 中指定宿主机端口，容器内始终使用 80。
+      - "${FRONTEND_PORT:-5050}:80"
     depends_on:
       - backend
